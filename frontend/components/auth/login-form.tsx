@@ -93,11 +93,11 @@ export default function LoginForm() {
   }
   return (
     <form onSubmit={submit} onFocus={prepare} aria-busy={busy}>
-      <h2>{register ? "Crie sua conta" : "Boas-vindas!"}</h2>
+      <h1>{register ? "Crie sua conta" : "Boas-vindas"}</h1>
       <p>
         {register
           ? "Comece a organizar suas finanças."
-          : "Entre para acessar seu painel financeiro."}
+          : "Entre na sua conta para continuar."}
       </p>
       {register && (
         <label>
@@ -192,7 +192,7 @@ export default function LoginForm() {
       </div>
       <small>
         <ShieldCheck />
-        Sessão protegida
+        Conexão segura
       </small>
     </form>
   );
