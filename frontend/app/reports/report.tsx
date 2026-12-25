@@ -187,6 +187,9 @@ export default function Report({
           completo com os três anteriores quando os quatro têm despesas
           registradas.
         </small>
+        <a className="print:hidden" href={`/atlas?month=${month}`}>
+          Conversar com o Atlas <ArrowUpRight size={18} />
+        </a>
       </section>
       {data.count > 0 && <Simulator data={data} />}
     </div>

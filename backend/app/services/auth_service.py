@@ -1,15 +1,10 @@
-
-from sqlalchemy.orm import Session
-
 from app.core.config import settings
 from app.core.security import (
     create_access_token,
     hash_password,
     verify_password
 )
-from app.repositories.user_repository import (
-    get_user_by_email
-)
+from app.services.login_limit import Attempt
 from app.schemas.auth import (
     LoginRequest,
     TokenResponse
@@ -25,39 +20,14 @@ class InvalidCredentialsError(Exception):
     pass
 
 
-def authenticate_user(
-    db: Session,
-    data: LoginRequest
-) -> TokenResponse:
-
-    user = get_user_by_email(
-        db,
-        data.email
-    )
-
+def authenticate_user(attempt: Attempt, data: LoginRequest) -> TokenResponse:
     password = data.password.get_secret_value()
-
-    if user is None:
-        verify_password(password, DUMMY_HASH)
+    valid = verify_password(password, attempt.password_hash or DUMMY_HASH)
+    if not valid or not attempt.is_active or not attempt.user_id or not attempt.password_hash:
         raise InvalidCredentialsError()
-
-    if not verify_password(
-        password,
-        user.password_hash
-    ):
-        raise InvalidCredentialsError()
-
-    if not user.is_active:
-        raise InvalidCredentialsError()
-
-    access_token = create_access_token(
-        user.id
-    )
 
     return TokenResponse(
-        access_token=access_token,
+        access_token=create_access_token(attempt.user_id),
         token_type="bearer",
-        expires_in=(
-            settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
-        )
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )

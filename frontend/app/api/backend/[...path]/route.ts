@@ -9,6 +9,7 @@ const ALLOWED_RESOURCES = new Set([
   "categories",
   "transactions",
   "dashboard",
+  "atlas",
 ]);
 
 const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);

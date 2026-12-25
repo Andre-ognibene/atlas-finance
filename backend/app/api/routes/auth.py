@@ -73,11 +73,11 @@ def login(
     db: Session = Depends(get_db)
 ):
     try:
-        key = reserve_attempt(db, data.email)
-        if not key:
+        attempt = reserve_attempt(db, data.email)
+        if attempt is None:
             raise HTTPException(429, "Muitas tentativas", headers={"Retry-After": "60"})
-        token = authenticate_user(db, data)
-        clear_attempts(db, key)
+        token = authenticate_user(attempt, data)
+        clear_attempts(db, attempt.key)
 
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"

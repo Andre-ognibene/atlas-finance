@@ -24,3 +24,16 @@ def test_login_limit(client):
     with engine.begin() as db:
         db.execute(text("UPDATE login_attempts SET expires = now()"))
     assert client.post(BASE+"login", json=USER).status_code == 401
+
+
+def test_login_success_resets_attempts_and_inactive_users_cannot_enter(client):
+    assert client.post(BASE+"register", json=USER).status_code == 201
+    wrong = {**USER, "password": "senha-errada"}
+    for _ in range(4):
+        assert client.post(BASE+"login", json=wrong).status_code == 401
+    assert client.post(BASE+"login", json=USER).status_code == 200
+    assert client.post(BASE+"login", json=wrong).status_code == 401
+    assert client.post(BASE+"login", json=USER).status_code == 200
+    with engine.begin() as db:
+        db.execute(text("UPDATE users SET is_active = false WHERE email = :email"), {"email": USER["email"]})
+    assert client.post(BASE+"login", json=USER).status_code == 401

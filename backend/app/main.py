@@ -7,6 +7,7 @@ from app.api.routes.accounts import router as accounts_router
 from app.api.routes.categories import router as categories_router
 from app.api.routes.transactions import router as transactions_router
 from app.api.routes.dashboard import router as dashboard_router
+from app.api.routes.atlas import router as atlas_router
 
 from app.core.config import settings
 from app.database.session import engine
@@ -23,6 +24,7 @@ app.include_router(accounts_router, prefix="/api/v1")
 app.include_router(categories_router, prefix="/api/v1")
 app.include_router(transactions_router, prefix="/api/v1")
 app.include_router(dashboard_router, prefix="/api/v1")
+app.include_router(atlas_router, prefix="/api/v1")
 
 
 @app.get("/")

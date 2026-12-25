@@ -92,3 +92,23 @@ def test_dashboard_isolated_per_user(client, auth, other_auth):
 def test_dashboard_rejects_inverted_period(client, auth):
     response = client.get("/api/v1/dashboard/summary?date_from=2026-12-02&date_to=2026-12-01", headers=auth)
     assert response.status_code == 422
+
+
+def test_dashboard_active_flags_and_monthly_totals(client, auth, other_auth):
+    acc = create_account(client, auth, "Conta")
+    food = create_category(client, auth, "Alimentos", "expense")
+    for day in ("2025-12-30", "2026-01-01"):
+        create_transaction(client, auth, type="expense", amount="0.15", occurred_on=day,
+                           account_id=acc["id"], category_id=food["id"])
+    url = "/api/v1/dashboard/summary?date_from=2025-12-01&date_to=2026-01-31"
+    body = client.get(url, headers=auth).json()
+    assert body["has_accounts"] and body["has_categories"]
+    assert [row["month"] for row in body["monthly"]] == ["2025-12", "2026-01"]
+    assert body["expenses_by_category"][0]["total"] == body["expense_total"] == "0.30"
+    other = client.get(url, headers=other_auth).json()
+    assert not other["has_accounts"] and not other["has_categories"]
+    client.delete("/api/v1/accounts/" + acc["id"], headers=auth)
+    client.delete("/api/v1/categories/" + food["id"], headers=auth)
+    body = client.get(url, headers=auth).json()
+    assert not body["has_accounts"] and not body["has_categories"]
+    assert body["expense_total"] == "0.30"

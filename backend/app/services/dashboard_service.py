@@ -5,14 +5,12 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.repositories.dashboard_repository import (
-    get_expenses_by_category,
-    get_monthly_totals,
-    get_period_totals
+    get_dashboard_breakdown,
+    get_dashboard_status,
 )
 from app.repositories.transaction_repository import (
     list_transactions_for_user
 )
-from app.services.account_service import get_user_account_balances
 from app.services.transaction_service import to_response
 
 
@@ -43,31 +41,21 @@ def build_dashboard_summary(
         date_from = date_from or default_from
         date_to = date_to or default_to
 
-    income, expense = get_period_totals(db, user_id, date_from, date_to)
-
-    balances = get_user_account_balances(db, user_id, include_inactive=False)
-    total_balance = sum(
-        (a["current_balance"] for a in balances),
-        Decimal("0.00")
-    )
-
-    by_category = [
-        {
-            "category_id": category_id,
-            "category_name": name or "Sem categoria",
-            "total": total,
-        }
-        for category_id, name, total in get_expenses_by_category(
-            db, user_id, date_from, date_to
-        )
-    ]
-
-    monthly = [
-        {"month": month, "income": inc, "expense": exp}
-        for month, inc, exp in get_monthly_totals(
-            db, user_id, date_from, date_to
-        )
-    ]
+    total_balance, has_accounts, has_categories = get_dashboard_status(db, user_id)
+    income = expense = Decimal(0)
+    monthly = []
+    by_category = []
+    for row in get_dashboard_breakdown(db, user_id, date_from, date_to):
+        if row.month is not None:
+            income += row.income
+            expense += row.expense
+            monthly.append(dict(month=row.month, income=row.income, expense=row.expense))
+        elif row.expense:
+            by_category.append({
+                "category_id": row.category_id,
+                "category_name": row.name or "Sem categoria",
+                "total": row.expense,
+            })
 
     recent = [
         to_response(tx)
@@ -77,6 +65,8 @@ def build_dashboard_summary(
     ]
 
     return {
+        "has_accounts": has_accounts,
+        "has_categories": has_categories,
         "period": {"date_from": date_from, "date_to": date_to},
         "total_balance": total_balance,
         "income_total": income,

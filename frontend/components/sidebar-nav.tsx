@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   LayoutDashboard,
   ChartPie,
+  Sparkles,
   LogOut,
   Tags,
   Landmark,
@@ -15,6 +16,7 @@ import {
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/reports", label: "Relatórios", icon: ChartPie },
+  { href: "/atlas", label: "Atlas", icon: Sparkles },
   { href: "/accounts", label: "Contas", icon: Landmark },
   { href: "/categories", label: "Categorias", icon: Tags },
   { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
@@ -29,7 +31,7 @@ export default function SidebarNav() {
         <div className="mb-4 md:mb-10">
           <Brand />
         </div>
-        <nav className="grid grid-cols-5 gap-1 md:grid-cols-1">
+        <nav className="grid grid-cols-3 gap-1 min-[460px]:grid-cols-6 md:grid-cols-1">
           {LINKS.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
 
@@ -38,7 +40,7 @@ export default function SidebarNav() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-xl py-3 md:px-3 text-[10px] md:text-base transition ${
+                className={`flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-xl py-2 md:py-3 md:px-3 text-[10px] md:text-base transition ${
                   active
                     ? "bg-emerald-500/10 text-emerald-400"
                     : "text-slate-400 hover:bg-slate-800 hover:text-white"

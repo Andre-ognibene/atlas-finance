@@ -3,25 +3,34 @@ import { apiFetch } from "@/services/api";
 
 export async function proxy(request: NextRequest) {
   const token = request.cookies.get("atlas_access_token")?.value;
-  const login = NextResponse.redirect(
-    new URL("/login", process.env.APP_ORIGIN || request.url),
-  );
-  if (!token) return login;
-  const result = await apiFetch("/auth/me", {
+  // Verificação otimista. A API autentica cada consulta antes de enviar dados.
+  // Consultar /auth/me em cada prefetch multiplicaria o trabalho do banco.
+  if (request.nextUrl.pathname !== "/login") {
+    if (token) return NextResponse.next();
+    return NextResponse.redirect(
+      new URL("/login", process.env.APP_ORIGIN || request.url),
+    );
+  }
+
+  const result = NextResponse.next();
+  if (!token) return result;
+  // Ao voltar ao login, limpe apenas sessões que a API de fato rejeitou.
+  const profile = await apiFetch("/auth/me", {
     headers: { Authorization: "Bearer " + token },
     signal: AbortSignal.timeout(5000),
   }).catch(() => null);
-  if (result?.status === 401 || result?.status === 403) {
-    login.cookies.delete("atlas_access_token");
-    return login;
+  if (profile?.status === 401 || profile?.status === 403) {
+    result.cookies.delete("atlas_access_token");
   }
-  // Se a API estiver indisponível, a página exibe o erro sem invalidar a sessão.
-  return NextResponse.next();
+  return result;
 }
+
 export const config = {
   matcher: [
+    "/login",
     "/dashboard/:path*",
     "/reports/:path*",
+    "/atlas/:path*",
     "/accounts/:path*",
     "/categories/:path*",
     "/transactions/:path*",

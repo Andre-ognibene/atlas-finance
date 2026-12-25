@@ -2,16 +2,16 @@ from datetime import date
 from uuid import UUID
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.transaction import Transaction
 
 
 def _with_relations(statement):
     return statement.options(
-        selectinload(Transaction.account),
-        selectinload(Transaction.destination_account),
-        selectinload(Transaction.category),
+        joinedload(Transaction.account),
+        joinedload(Transaction.destination_account),
+        joinedload(Transaction.category),
     )
 
 

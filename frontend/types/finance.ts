@@ -51,6 +51,8 @@ export interface Transaction {
 }
 
 export interface DashboardSummary {
+  has_accounts: boolean;
+  has_categories: boolean;
   period: { date_from: string; date_to: string };
   total_balance: string;
   income_total: string;

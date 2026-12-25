@@ -56,8 +56,7 @@ def list_accounts_for_user(
     return list(db.scalars(statement))
 
 
-def get_account_balances_for_user(
-    db: Session,
+def account_balances_query(
     user_id: UUID,
     include_inactive: bool = False
 ):
@@ -115,4 +114,12 @@ def get_account_balances_for_user(
     if not include_inactive:
         statement = statement.where(Account.is_active.is_(True))
 
-    return list(db.execute(statement).all())
+    return statement
+
+
+def get_account_balances_for_user(
+    db: Session,
+    user_id: UUID,
+    include_inactive: bool = False
+):
+    return list(db.execute(account_balances_query(user_id, include_inactive)).all())

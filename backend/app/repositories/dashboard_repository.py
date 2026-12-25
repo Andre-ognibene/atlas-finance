@@ -1,12 +1,12 @@
 from datetime import date
-from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import case, func, literal_column, select
+from sqlalchemy import func, literal_column, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.models.category import Category
 from app.models.transaction import Transaction
+from app.repositories.account_repository import account_balances_query
 
 
 def _period_filters(user_id: UUID, date_from: date, date_to: date):
@@ -20,30 +20,35 @@ def _period_filters(user_id: UUID, date_from: date, date_to: date):
     )
 
 
-def get_period_totals(
-    db: Session,
-    user_id: UUID,
-    date_from: date,
-    date_to: date
-) -> tuple[Decimal, Decimal]:
+def get_dashboard_status(db: Session, user_id: UUID):
+    balances = account_balances_query(user_id).order_by(None).subquery()
+    has_categories = select(Category.id).where(
+        Category.user_id == user_id, Category.is_active.is_(True)
+    ).exists()
+    return db.execute(select(
+        func.coalesce(func.sum(balances.c.current_balance), 0),
+        func.count(balances.c.id) > 0,
+        has_categories,
+    )).one()
 
-    income = func.sum(case(
-        (Transaction.type == "income", Transaction.amount),
-        else_=0
-    ))
-    expense = func.sum(case(
-        (Transaction.type == "expense", Transaction.amount),
-        else_=0
-    ))
 
-    row = db.execute(
+def get_dashboard_breakdown(db: Session, user_id: UUID, start: date, end: date):
+    """PostgreSQL groups one scan by month and separately by category."""
+    month = func.to_char(Transaction.occurred_on, literal_column("'YYYY-MM'"))
+    income = func.sum(Transaction.amount).filter(Transaction.type == "income")
+    expense = func.sum(Transaction.amount).filter(Transaction.type == "expense")
+    # A null month identifies a category row, including uncategorized expenses.
+    return db.execute(
         select(
-            func.coalesce(income, 0),
-            func.coalesce(expense, 0)
-        ).where(*_period_filters(user_id, date_from, date_to))
-    ).one()
-
-    return row[0], row[1]
+            month.label("month"), Transaction.category_id, Category.name,
+            func.coalesce(income, 0).label("income"),
+            func.coalesce(expense, 0).label("expense"),
+        )
+        .outerjoin(Category, (Category.id == Transaction.category_id) & (Category.user_id == user_id))
+        .where(*_period_filters(user_id, start, end))
+        .group_by(func.grouping_sets(month, tuple_(Transaction.category_id, Category.name)))
+        .order_by(month, expense.desc(), Category.name)
+    )
 
 
 def get_expenses_by_category(
@@ -69,39 +74,6 @@ def get_expenses_by_category(
         )
         .group_by(Transaction.category_id, Category.name)
         .order_by(total.desc())
-    )
-
-    return list(db.execute(statement).all())
-
-
-def get_monthly_totals(
-    db: Session,
-    user_id: UUID,
-    date_from: date,
-    date_to: date
-):
-
-    # Literal SQL (não bind): o Postgres precisa reconhecer a mesma
-    # expressão no SELECT e no GROUP BY.
-    month = func.to_char(
-        Transaction.occurred_on,
-        literal_column("'YYYY-MM'")
-    )
-    income = func.sum(case(
-        (Transaction.type == "income", Transaction.amount),
-        else_=0
-    ))
-    expense = func.sum(case(
-        (Transaction.type == "expense", Transaction.amount),
-        else_=0
-    ))
-
-    statement = (
-        select(month.label("month"), income.label("income"),
-               expense.label("expense"))
-        .where(*_period_filters(user_id, date_from, date_to))
-        .group_by(month)
-        .order_by(month)
     )
 
     return list(db.execute(statement).all())

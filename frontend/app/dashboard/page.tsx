@@ -16,7 +16,7 @@ import LoadingState from "@/components/loading-state";
 import PageHeader from "@/components/page-header";
 import { formatBRL, formatDate, TRANSACTION_TYPE_LABELS } from "@/lib/format";
 import { requireAccessToken, serverGet } from "@/lib/server-session";
-import type { Account, Category, DashboardSummary } from "@/types/finance";
+import type { DashboardSummary } from "@/types/finance";
 
 type SearchParams = Promise<{ date_from?: string; date_to?: string }>;
 
@@ -118,14 +118,12 @@ async function DashboardContent({
   if (params.date_to) query.set("date_to", params.date_to);
   const suffix = query.toString() ? `?${query.toString()}` : "";
 
-  const [data, accounts, categories] = await Promise.all([
-    serverGet<DashboardSummary>(`/dashboard/summary${suffix}`, token),
-    serverGet<Account[]>("/accounts", token),
-    serverGet<Category[]>("/categories", token),
-  ]);
-
-  const hasAccounts = accounts.length > 0;
-  const hasCategories = categories.length > 0;
+  const data = await serverGet<DashboardSummary>(
+    `/dashboard/summary${suffix}`,
+    token,
+  );
+  const hasAccounts = data.has_accounts;
+  const hasCategories = data.has_categories;
   const hasTransactions = data.recent_transactions.length > 0;
 
   const steps: Step[] = [

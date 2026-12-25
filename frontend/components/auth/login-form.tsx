@@ -1,5 +1,11 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
 import {
   Eye,
   EyeOff,
@@ -13,12 +19,34 @@ import { useRouter } from "next/navigation";
 
 export default function LoginForm() {
   const [register, mode] = useState(false),
-    [busy, wait] = useState(false),
+    [sending, wait] = useState(false),
     [visible, reveal] = useState(false),
     [error, message] = useState("");
   const router = useRouter();
+  const [navigating, navigate] = useTransition();
+  const busy = sending || navigating;
+  const [slow, setSlow] = useState(false);
+  const prepared = useRef(false);
+  function prepare() {
+    if (prepared.current || busy) return;
+    prepared.current = true;
+    // Não aguarde a preparação nem envie os campos do formulário.
+    void fetch("/api/auth/prepare", {
+      method: "POST",
+      credentials: "omit",
+      cache: "no-store",
+    }).catch(() => undefined);
+  }
+  useEffect(() => {
+    if (!sending) return;
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, [sending]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
+    setSlow(false);
     const data = Object.fromEntries(new FormData(event.currentTarget));
     if (register && String(data.full_name).trim().length < 2)
       return message("Informe seu nome completo.");
@@ -47,7 +75,7 @@ export default function LoginForm() {
         body: JSON.stringify({ email: data.email, password: data.password }),
       });
       if (res.ok) {
-        router.replace("/dashboard");
+        navigate(() => router.replace("/dashboard"));
         return;
       }
       message(
@@ -64,7 +92,7 @@ export default function LoginForm() {
     }
   }
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onFocus={prepare} aria-busy={busy}>
       <h2>{register ? "Crie sua conta" : "Boas-vindas!"}</h2>
       <p>
         {register
@@ -124,13 +152,27 @@ export default function LoginForm() {
           {visible ? <EyeOff /> : <Eye />}
         </button>
       </span>
+      {slow && sending && (
+        <div role="status" className="mt-4 text-sm text-slate-300">
+          O servidor pode estar iniciando após um período de inatividade. A
+          primeira conexão pode levar cerca de um minuto.
+        </div>
+      )}
       {error && (
         <div role="alert" className="mt-4 text-sm text-rose-300">
           {error}
         </div>
       )}
       <button disabled={busy} type="submit">
-        {busy ? "Aguarde…" : register ? "Criar conta" : "Entrar"}
+        {navigating
+          ? "Abrindo painel…"
+          : sending
+            ? register
+              ? "Criando conta…"
+              : "Entrando…"
+            : register
+              ? "Criar conta"
+              : "Entrar"}
         <ArrowRight />
       </button>
       <div className="text-center text-sm text-slate-400">

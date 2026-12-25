@@ -97,7 +97,7 @@ pip install -r requirements-dev.txt
 pytest -q
 ```
 
-Cobertura atual (42 testes): contas, categorias, transações, transferências,
+Os 47 testes da API cobrem contas, categorias, transações, transferências, histórico do Atlas,
 saldos, dashboard, exigência de autenticação e isolamento entre usuários.
 Há um teste de regressão para o erro de nome de conta duplicado, que antes
 retornava 500 em vez de 409.
@@ -117,8 +117,16 @@ se o ID existe.
 O token JWT fica em cookie `HttpOnly` e nunca é acessível ao JavaScript do
 navegador. O navegador chama `/api/backend/...`, um proxy no próprio Next.js que
 anexa o token e só encaminha recursos conhecidos (`accounts`, `categories`,
-`transactions`, `dashboard`). Rotas protegidas são redirecionadas para o login
-pelo `proxy.ts`, antes da renderização. O proxy consulta /auth/me para validar o token. A API continua verificando a autorização de cada recurso.
+`transactions`, `dashboard`, `atlas`). O `proxy.ts` redireciona para o login quando falta o cookie.
+A API valida o JWT, o usuário ativo e as permissões de cada consulta. Se a API rejeita uma sessão, o navegador volta à página de entrada. Ali o proxy verifica o cookie antes de removê-lo.
+
+### Desempenho do login
+
+Ao focar o formulário, o navegador solicita uma preparação em segundo plano. A rota `POST /api/auth/prepare` chama `/health/db` sem credenciais. Solicitações simultâneas compartilham a mesma preparação na instância do frontend. Após sucesso, essa instância dispensa novas verificações por dois minutos. A autenticação pode prosseguir imediatamente, mesmo que a preparação demore ou falhe. Não há chamadas periódicas para manter o servidor ligado.
+
+A API reserva a tentativa de login e consulta as credenciais em uma única operação no PostgreSQL. O limite de tentativas é aplicado antes da verificação da senha com Argon2. O painel consulta `/dashboard/summary` uma vez e recebe os indicadores de contas e categorias ativas junto com os totais. O navegador e o servidor não armazenam os dados financeiros em cache compartilhado.
+
+Para avaliar o tempo de entrada, meça do envio do formulário até o saldo aparecer. Compare separadamente a primeira visita após inatividade e as seguintes. Nos planos que suspendem serviços, a inicialização da API e do PostgreSQL pode dominar o tempo da primeira visita. Para reduzir a latência entre serviços, prefira implantar a API e o banco em regiões próximas.
 
 ## Decisões de modelagem
 
@@ -165,3 +173,15 @@ Em **Relatórios**, escolha o mês final e clique em **Aplicar** ou selecione 1,
 - A rota autenticada `GET /api/v1/dashboard/report?month=2026-06&months=6` aceita o mês final no formato AAAA-MM. A ausência de parâmetros seleciona o mês atual. Não há envio de dados a modelos externos, agendamento ou necessidade de chaves adicionais.
 
 ![Exemplo com dados fictícios](docs/relatorios.png)
+
+## Atlas
+
+A página **Atlas** em `/atlas` oferece uma conversa por usuário. Selecione um mês, digite uma pergunta ou use os atalhos. Experimente perguntar “Quanto gastei em junho de 2025?”, depois “E com alimentação?” e “E se eu reduzir 10%?”. Use os nomes das categorias cadastradas. Os links nas respostas abrem os lançamentos filtrados, as contas ou o relatório correspondente.
+
+O assistente usa regras locais para interpretar perguntas sobre as finanças. O saldo é o atual das contas ativas. As perguntas sobre gastos e receitas usam o mês consultado. Uma nova pergunta pode retomar o assunto da resposta anterior. As respostas antigas mostram os valores da época da consulta, mesmo que os lançamentos mudem depois.
+
+O PostgreSQL guarda as perguntas, respostas, datas e contexto. Evite enviar senhas e dados pessoais desnecessários. Ao entrar novamente, inclusive em outro dispositivo, a página carrega as últimas 25 trocas e permite buscar as anteriores. Para excluir o histórico da conta, use a lixeira e confirme em **Apagar conversa**. Essa ação preserva os dados financeiros. Atualize a página para ver alterações feitas em outra sessão.
+
+O backend atende `GET`, `POST` e `DELETE` em `/api/v1/atlas/messages`, com autenticação. Execute `alembic upgrade head` na pasta `backend` antes de iniciar a nova versão da API. Se o comando de inicialização no Render já inclui essa etapa, a tabela `atlas_turns` será criada no próximo deploy. O chat usa as mesmas variáveis de ambiente do restante da aplicação.
+
+![Página Atlas com dados fictícios](docs/atlas.png)

@@ -25,6 +25,8 @@ class MonthlyTotal(BaseModel):
 
 
 class DashboardSummaryResponse(BaseModel):
+    has_accounts: bool
+    has_categories: bool
     period: DashboardPeriod
     total_balance: Decimal
     income_total: Decimal
